@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuum</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>CONTINUUM</h1>
+  <div id="stats">
+    <span class="stat">buffer <b id="stat-buffer">–</b> s</span>
+    <span class="stat">rtf <b id="stat-rtf">–</b></span>
+    <span class="stat"><b id="stat-source" class="badge">–</b></span>
+    <span class="stat" id="conn" title="WebSocket">●</span>
+  </div>
+</header>
+<main id="grid"></main>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+version: 1
+type_coefficients: {theme: 0.30, mood: 0.25, genre: 0.25, instrumentation: 0.15, style: 0.05}
+max_active: 6
+influences:
+  - {id: jellyfish,    label: Jellyfish,    type: theme, prompt: "bioluminescent deep-sea drift, undulating, weightless, aquatic textures", color: "#7fd4ff"}
+  - {id: space,        label: Space,        type: theme, prompt: "vast cosmic expanse, slow orbital motion, deep sub bass, shimmering overtones"}
+  - {id: thunderstorm, label: Thunderstorm, type: theme, prompt: "rolling thunder, rain textures, electric tension, dark dynamic swells"}
+  - {id: desert,       label: Desert,       type: theme, prompt: "shimmering heat haze, wide open dunes, sparse and dry"}
+  - {id: melancholy,   label: Melancholy,   type: mood,  prompt: "wistful, minor key, tender, introspective"}
+  - {id: euphoric,     label: Euphoric,     type: mood,  prompt: "uplifting, radiant, soaring, triumphant"}
+  - {id: tense,        label: Tense,        type: mood,  prompt: "suspenseful, coiled, uneasy pulse"}
+  - {id: serene,       label: Serene,       type: mood,  prompt: "calm, spacious, gentle, meditative"}
+  - {id: techno,       label: Techno,       type: genre, prompt: "driving four-on-the-floor techno, hypnotic"}
+  - {id: jazz,         label: Jazz,         type: genre, prompt: "loose swinging jazz, expressive, improvisational"}
+  - {id: orchestral,   label: Orchestral,   type: genre, prompt: "cinematic orchestral, lush strings and brass"}
+  - {id: dub,          label: Dub,          type: genre, prompt: "heavy dub, deep bass, cavernous delays"}
+  - {id: piano,        label: Piano,        type: instrumentation, prompt: "intimate felt piano"}
+  - {id: modular,      label: Modular Synth, type: instrumentation, prompt: "bubbling modular synthesizer patterns"}
+  - {id: strings,      label: Strings,      type: instrumentation, prompt: "warm legato string ensemble"}
+  - {id: hand_drums,   label: Hand Drums,   type: instrumentation, prompt: "organic hand percussion, djembe and frame drums"}
+  - {id: vaporwave,    label: Vaporwave,    type: style, prompt: "vaporwave aesthetic, chopped and slowed, hazy retro digital sheen"}
+  - {id: spaghetti_western, label: Spaghetti Western, type: style, prompt: "spaghetti western, twangy reverb guitar, desert expanse, Morricone-esque"}
+  - {id: synth_80s,    label: 80s Synth,    type: style, prompt: "1980s analog synthesizers, gated reverb drums, neon arpeggios"}
+  - {id: lofi,         label: Lo-fi,        type: style, prompt: "lo-fi texture, tape hiss, dusty warmth, relaxed swing"}

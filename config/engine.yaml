@@ -1,0 +1,52 @@
+# Continuum POC engine configuration. Every numeric default from SPEC.md,
+# same key names. Unknown keys are rejected at startup.
+
+ramp:
+  min_s: 1.5
+  max_s: 5.0
+
+max_embedding_delta: 0.10
+flush_min_interval_s: 1.5
+
+buffer:
+  target_s: 8.0
+  arm_extender_s: 4.0
+  emergency_s: 2.0
+  flush_keep_horizon_s: 2.0
+  recover_s: 5.0
+  history_s: 30.0
+  crossfade_ms: 40.0
+
+extender:
+  window_s: 12.0
+  drift_rate: 0.85
+  grain_ms: 100.0
+  grain_overlap: 0.5
+  jitter_ms: 20.0
+  engage_xfade_ms: 250.0
+  recover_xfade_s: 1.0
+
+gen:
+  temperature: 1.1
+  topk: 40
+  warmup_chunks: 3
+  heartbeat_timeout_s: 15.0
+  slow_call_s: 4.0
+
+audio:
+  blocksize: 1024
+  master_gain_db: -3.0
+  clip_threshold: 0.89
+  start_buffer_s: 6.0
+  shutdown_fade_s: 0.5
+
+server:
+  port: 8080
+  broadcast_hz: 10.0
+  debounce_ms: 300.0
+
+control:
+  tick_hz: 50.0
+
+log:
+  path: var/continuum.log
