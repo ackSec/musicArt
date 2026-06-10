@@ -170,30 +170,53 @@ class GeneratorSupervisor:
 
 
 class RealBackend:  # pragma: no cover - exercised only with the real model
-    """Adapter for the real Magenta RealTime backend (SPEC §7 reference
+    """Adapter for magenta-rt 2.0.2, verified empirically (CLAUDE.md Phase 2).
 
-    surface). NOTE: per CLAUDE.md Phase 2 this is verified against the
-    actually-installed package and adapted before first real use.
+    Actual surface (differs from SPEC §7's reference):
+      - class: magenta_rt.mlx.system.MagentaRT2SystemMlxfn (exported .mlxfn
+        fast path; weights under ~/Documents/Magenta/magenta-rt-v2, fetched
+        with `mrt models init` + `mrt models download <size>`)
+      - embeddings: mrt.embed_style(text) -> np.ndarray (MusicCoCa, D probed
+        at runtime; weighted means remain the intended steering mechanism)
+      - generation: mrt.generate(style=emb, frames=N, temperature=, top_k=,
+        state=) -> (audio.Waveform, state); one frame = 40 ms @ 48 kHz, so
+        a SPEC 2 s chunk is frames=50; no crossfade is applied by the model
+      - state: list of immutable mx.arrays returned fresh each call, so
+        per-chunk snapshots are storable and resumable -> SPEC §6.4 works
+        with no degradation
     """
 
-    def __init__(self, device: str = "mlx", lazy: bool = False):
-        from magenta_rt import system  # the only runtime magenta_rt import
+    def __init__(self, size: str | None = None, chunk_seconds: float = 2.0):
+        import importlib.metadata
 
-        self._mrt = system.MagentaRT(device=device, lazy=lazy)
-        probe = np.asarray(self.embed_style("warm ambient pad, instrumental"),
-                           dtype=np.float32).reshape(-1)
-        self.embed_dim = len(probe)
-        self.sample_rate = int(getattr(self._mrt, "sample_rate", 48000))
-        self.channels = 2
-        self.chunk_seconds = float(getattr(self._mrt, "chunk_seconds", 2.0))
-        version = getattr(__import__("magenta_rt"), "__version__", "unknown")
-        self.model_tag = f"magenta-rt-{version}"
+        from magenta_rt.mlx import system  # the only runtime magenta_rt import
+
+        self._mrt = system.MagentaRT2SystemMlxfn(size=size)
+        probe_emb = self.embed_style("warm ambient pad, instrumental")
+        self.embed_dim = len(probe_emb)
+        wav, _ = self._mrt.generate(style=probe_emb, frames=1)
+        self.sample_rate = int(wav.sample_rate)
+        frame_len = len(wav.samples)
+        self.channels = int(wav.samples.shape[1])
+        self._frames_per_chunk = max(1, round(chunk_seconds * self.sample_rate / frame_len))
+        self.chunk_seconds = self._frames_per_chunk * frame_len / self.sample_rate
+        version = importlib.metadata.version("magenta-rt")
+        self.model_size = size or "default"
+        self.model_tag = f"magenta-rt-{version}-{self.model_size}"
+        log.info("RealBackend ready: %s sr=%d frame=%d chunk=%.2fs (%d frames) D=%d",
+                 self.model_tag, self.sample_rate, frame_len,
+                 self.chunk_seconds, self._frames_per_chunk, self.embed_dim)
 
     def embed_style(self, text: str) -> np.ndarray:
         return np.asarray(self._mrt.embed_style(text), dtype=np.float32).reshape(-1)
 
     def generate_chunk(self, state, style, temperature: float, topk: int):
-        state, chunk = self._mrt.generate_chunk(
-            state=state, style=style, temperature=temperature, topk=topk)
-        samples = np.asarray(chunk.samples, dtype=np.float32)
-        return state, samples
+        wav, new_state = self._mrt.generate(
+            style=np.asarray(style, dtype=np.float32),
+            frames=self._frames_per_chunk,
+            temperature=temperature,
+            top_k=topk,
+            state=state,
+        )
+        samples = np.ascontiguousarray(wav.samples, dtype=np.float32)
+        return new_state, samples

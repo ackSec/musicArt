@@ -56,13 +56,35 @@ python tests/record_check.py --seconds 90   # quick smoke version
 curl -X POST "http://localhost:8080/debug/stall?s=10"
 ```
 
-## Real backend (Phase 2)
+## Real backend (verified in Phase 2)
 
-The real backend is Magenta RealTime (`magenta_rt`). Per `CLAUDE.md`, the
-published package's API is verified empirically before wiring; only
-`continuum_poc/engine/generator.py` and `engine/embeddings.py` may touch it.
-Weights (~several GB) download to `~/.cache/` on first fetch — the install
-asks before large downloads.
+The real backend is **magenta-rt 2.0.2** (Magenta RealTime 2) with the MLX
+engine, adapted in `continuum_poc/engine/generator.py` (the only runtime
+`magenta_rt` import site). One-time setup:
+
+```bash
+pip install -e ".[real]"          # magenta-rt[mlx]==2.0.2
+mrt models init                   # shared resources (~1.4 GB: MusicCoCa + SpectroStream)
+mrt models download mrt2_base     # 2.79 GB, 2.4B params — needs Max/Pro-class chip
+mrt models download mrt2_small    # 0.46 GB, 230M — real-time on any Apple Silicon
+continuum-poc --check             # validates config + embeds all prompts
+continuum-poc                     # run (or --model-size mrt2_small)
+```
+
+Weights live under `~/Documents/Magenta/magenta-rt-v2` (override with
+`MAGENTA_HOME`). If the header RTF sits below ~1.1 with `mrt2_base`, run
+with `--model-size mrt2_small`.
+
+If `mrt models download` stalls, fetch the files manually (resumable):
+
+```bash
+cd ~/Documents/Magenta/magenta-rt-v2/models && mkdir -p mrt2_base mrt2_small
+B=https://huggingface.co/google/magenta-realtime-2/resolve/main/models
+curl -L -C - -o mrt2_base/mrt2_base.mlxfn                $B/mrt2_base/mrt2_base.mlxfn
+curl -L -C - -o mrt2_base/mrt2_base_state.safetensors    $B/mrt2_base/mrt2_base_state.safetensors
+curl -L -C - -o mrt2_small/mrt2_small.mlxfn              $B/mrt2_small/mrt2_small.mlxfn
+curl -L -C - -o mrt2_small/mrt2_small_state.safetensors  $B/mrt2_small/mrt2_small_state.safetensors
+```
 
 ## Troubleshooting
 

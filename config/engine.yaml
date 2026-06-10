@@ -5,7 +5,11 @@ ramp:
   min_s: 1.5
   max_s: 5.0
 
-max_embedding_delta: 0.10
+# SPEC §6.3 default was 0.10, assuming ~unit-scale embeddings with typical
+# inter-style distance ~0.5. Measured MusicCoCa reality (magenta-rt 2.0.2):
+# norms ~28, median pairwise distance ~32.8 — at 0.10/chunk a swap would
+# take ~11 min. 6.5 restores the SPEC-intended ~5 chunks ~= 10 s full morph.
+max_embedding_delta: 6.5
 flush_min_interval_s: 1.5
 
 buffer:

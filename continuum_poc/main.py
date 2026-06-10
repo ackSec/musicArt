@@ -56,10 +56,11 @@ def _load_fake_backend_cls():
 class System:
     """All wired components; lifecycle helpers shared by CLI and scripts."""
 
-    def __init__(self, engine_cfg, influences_cfg, backend):
+    def __init__(self, engine_cfg, influences_cfg, backend, backend_factory=None):
         self.engine_cfg = engine_cfg
         self.influences_cfg = influences_cfg
         self.backend = backend
+        self._backend_factory = backend_factory or (lambda: type(backend)())
         self.spec = BackendSpec.from_backend(backend)
         self.status = Status()
         self.stop_event = threading.Event()
@@ -69,6 +70,7 @@ class System:
         self.cache.build(influences_cfg.influences, backend.embed_style)
         log.info("startup phase: embeddings ready in %.1fs (dim=%d)",
                  time.monotonic() - t0, self.cache.dim)
+        self._log_embedding_geometry(engine_cfg, influences_cfg)
         self.steering = SteeringEngine(influences_cfg, self.cache, engine_cfg)
         self.buffer = ChunkBuffer(self.spec, engine_cfg.buffer)
         self.extender = StallExtender(self.spec, engine_cfg.extender,
@@ -82,9 +84,25 @@ class System:
             engine_cfg.gen.heartbeat_timeout_s)
         self._control_thread: threading.Thread | None = None
 
+    def _log_embedding_geometry(self, engine_cfg, influences_cfg) -> None:
+        import numpy as np
+
+        vecs = [self.cache.get(i.id) for i in influences_cfg.influences]
+        if len(vecs) < 2:
+            return
+        d = [float(np.linalg.norm(a - b)) for i, a in enumerate(vecs) for b in vecs[i + 1:]]
+        med = float(np.median(d))
+        chunks = med / engine_cfg.max_embedding_delta
+        log.info("embedding geometry: median inter-style distance %.2f -> full swap "
+                 "~%.1f chunks (~%.0fs) at max_embedding_delta=%.2f",
+                 med, chunks, chunks * self.spec.chunk_s, engine_cfg.max_embedding_delta)
+        if chunks > 10:
+            log.warning("morphs will take >%.0fs — consider raising max_embedding_delta "
+                        "in config/engine.yaml toward ~%.1f", chunks * self.spec.chunk_s, med / 5)
+
     def _gen_factory(self) -> GeneratorWorker:
         # one rebuild attempt: fresh backend instance, fresh worker (SPEC §6.5)
-        backend = type(self.backend)()
+        backend = self._backend_factory()
         w = GeneratorWorker(backend, self.steering, self.buffer, self.status,
                             self.engine_cfg, self.spec)
         w.start()
@@ -182,6 +200,9 @@ def cli() -> None:
     ap.add_argument("--debug", action="store_true", help="enable /debug endpoints")
     ap.add_argument("--fake-rtf", type=float, default=2.0,
                     help="simulated real-time factor for the fake backend")
+    ap.add_argument("--model-size", default="mrt2_base",
+                    choices=["mrt2_base", "mrt2_small"],
+                    help="real-backend model variant (Phase-2 verified)")
     ap.add_argument("--engine-config", default="config/engine.yaml")
     ap.add_argument("--influences-config", default="config/influences.yaml")
     args = ap.parse_args()
@@ -199,13 +220,16 @@ def cli() -> None:
     if args.fake_backend:
         FakeBackend = _load_fake_backend_cls()
         backend = FakeBackend(simulate_rtf=args.fake_rtf)
+        backend_factory = lambda: FakeBackend(simulate_rtf=args.fake_rtf)  # noqa: E731
         log.info("startup phase: FAKE backend (sine mixture, rtf~%.1f)", args.fake_rtf)
     else:
         from .engine.generator import RealBackend
-        log.info("startup phase: loading Magenta RT (30-60s expected)...")
-        backend = RealBackend()
+        log.info("startup phase: loading Magenta RT '%s' (30-60s expected)...",
+                 args.model_size)
+        backend = RealBackend(size=args.model_size)
+        backend_factory = lambda: RealBackend(size=args.model_size)  # noqa: E731
 
-    system = System(engine_cfg, influences_cfg, backend)
+    system = System(engine_cfg, influences_cfg, backend, backend_factory)
 
     if args.check:
         print(f"OK: config valid, {len(influences_cfg.influences)} influences + idle "

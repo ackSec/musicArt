@@ -17,7 +17,8 @@ REPO = Path(__file__).resolve().parents[1]
 def test_shipped_engine_config_loads():
     cfg = load_engine_config(REPO / "config" / "engine.yaml")
     assert cfg.buffer.target_s == 8.0
-    assert cfg.max_embedding_delta == 0.10
+    # Phase-2 adaptation: real MusicCoCa distances ~33, so 6.5 ~= dist/5 chunks
+    assert cfg.max_embedding_delta == 6.5
     assert cfg.gen.temperature == 1.1
     assert cfg.gen.topk == 40
     assert cfg.audio.blocksize == 1024
